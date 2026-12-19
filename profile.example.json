@@ -1,0 +1,38 @@
+{
+  "_说明": "复制本文件并改名为 profile.json 后填写。<...> 是占位，必须替换成本机真实路径。放哪：<用户主目录>/.agent-skill-config/self-evolution/profile.json —— 不要放进 skill 目录（技能目录会被覆盖更新，且 selftest 会判为阻塞）。profile.json 含个人信息，不进版本库、不外发。",
+  "_文档版本": "1.5",
+  "_变更": "v1.5 新增可选 machine 段：存**机器与人的属性**（client_resident 客户端是否常驻 / shutdown_hour 平时几点关电脑），用来一次定下日报时点，不必每次加载再问。**宿主能力（有无 hook / 有无定时）不落盘**——profile 是用户级单份、多宿主共读，存「我有 hook」会被另一个宿主覆盖成假证据，能力只能每次现探。v1.4 archivist 语义由「归档责任人」扩为「全局责任人」——周报、月报的写入权与满月归档一并归它（周报月报全库只有一份，两个方各写一份就是两套口径）；其余宿主只写自己的日报，并在写日报前读最近一份周报月报、按「引用+结论」并入自己的记忆，不整篇复制。字段名沿用 archivist 是历史，职责已含汇总。v1.3 archive 的 scope 三档（all/own/off）改为单个 archivist 字段（填宿主标＝只有该方负责；留空＝本 agent 自己）。归档按「谁负责」分、不按「文件归谁」分：判据是时间不是作者，按作者分会让停用宿主的老文件永远没人搬；且 profile 用户级单份多宿主共读，存「我是不是责任人」会让两个都有份或都没份；v1.2 新增 schema_version 与 archive 归档策略（keep_months / target_template / note_file），对应 references/04-归档策略.md；v1.1 增补 onboarded / onboarded_at 两个标记字段并标注可否为空，清除真实路径统一用 <...> 占位",
+  "_字段说明": {
+    "schema_version": "可选，可省；当前为 2，缺省视为 1（老配置）。用来判断升级时要不要补字段，不要靠猜",
+    "memory_root": "必填，不可空；项目级记忆根目录，目录须存在",
+    "user_memory_file": "必填，不可空；用户级跨项目记忆文件，文件不存在属正常（首次使用会创建）",
+    "report_dir": "必填，不可空；日报/周报/月报落地目录，可与 memory_root 相同",
+    "promotion_threshold": "可选，可省；默认 3，须为正整数（晋升阈值，见 SKILL.md §三）",
+    "archive.enabled": "可选，默认 true；设 false 等同于不参与归档（只写不搬）",
+    "archive.archivist": "可选，默认留空；填「全局责任人」的宿主标，如 [WorkBuddy]。它同时拥有三件事：写周报、写月报、满月归档。留空＝本 agent 自己全干。填了之后只有该方汇总与搬移，其他 agent 只写自己的日报，并在写日报前读最近一份周报月报、按「引用+结论」并入记忆（禁止整篇复制）。多 agent 共库时必填——不填则谁都以为该自己干，或谁都不干",
+    "archive.keep_months": "可选，默认 0；保留几个月后再归档。0=满自然月即归，2=归档两个月前及更早",
+    "archive.target_template": "可选，默认 <report_dir>/Archive/{YYYY}-{MM}；{YYYY} 与 {MM} 取文件所属月份，不是搬移当天",
+    "archive.note_file": "可选，默认 always；always=归档目录内写 README.md（数字须实测）/ never=不写。先搬文件后写说明，顺序不可反",
+    "onboarded": "首次引导完成标记，由引导流程写入；未引导为 false",
+    "onboarded_at": "首次引导完成日期（YYYY-MM-DD）；未引导留空；仅供引导流程留痕，体检脚本不校验该键",
+    "machine": "可选，可省；存这台机器与人的属性，同机各宿主共享。只认两个键：client_resident（布尔，客户端是否常驻/开机自启）与 shutdown_hour（0-23 整数，平时几点关电脑）。client_resident=true → 日报 22:00 当日跑；false → 次日 07:00 跑昨天。宿主的 hook / 定时能力**不要写这里**，每次加载现探"
+  },
+  "schema_version": 2,
+  "memory_root": "<项目级记忆根目录，例：<项目目录>/.agent/memory>",
+  "user_memory_file": "<用户级跨项目记忆文件，例：<项目目录>/.agent/USER-MEMORY.md>",
+  "report_dir": "<日报/周报/月报落地目录，可与 memory_root 相同>",
+  "promotion_threshold": 3,
+  "machine": {
+    "client_resident": false,
+    "shutdown_hour": 19
+  },
+  "archive": {
+    "enabled": true,
+    "archivist": "",
+    "keep_months": 0,
+    "target_template": "<report_dir>/Archive/{YYYY}-{MM}",
+    "note_file": "always"
+  },
+  "onboarded": false,
+  "onboarded_at": ""
+}

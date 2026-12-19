@@ -1,0 +1,5 @@
+{
+  "_说明": "本机真实标识关键词表，供 selftest.py 的泄漏检查使用。复制到 <用户主目录>/.agent-skill-config/self-evolution/leakguard.json 后填写；含个人信息，永不入库、不外发。",
+  "_用法": "keywords 里逐条写真实姓名、公司名、私人目录名等；留空表示只查盘符与 UNC 路径。",
+  "keywords": []
+}
