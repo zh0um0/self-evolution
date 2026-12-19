@@ -3,7 +3,7 @@ name: self-evolution
 description: 记忆沉淀与报表收口：判断一条经验该不该写、该进哪一层（跨项目用户级记忆 L2 / 项目级 L3），把长对话精炼成 3-7 条可照做的动作句，并按固定格式产出日报、周报、月报。用户说「收工了，沉淀一下」「把这个记住」「这次对话有什么值得记的」「这周收尾，出周报」时使用。不用于重复文件清理、目录整理这类纯文件操作，也不做一次性长文摘要与会议纪要；不负责项目文档治理与按批次归档（归 project-governance）；不涉及定时任务与 hook 的配置实现。
 description_zh: 记忆沉淀与报表收口：判断经验该不该写、该进哪层（跨项目用户级记忆 L2 / 项目级 L3），把长对话精炼成可照做的动作句，按固定格式出日报、周报、月报。用户说「收工了，沉淀一下」「把这个记住」「这次对话有什么值得记的」「这周收尾，出周报」时使用。不用于重复文件清理、目录整理这类纯文件操作，也不做一次性长文摘要与会议纪要；不负责项目文档治理与按批次归档（归 project-governance）；不涉及定时任务与 hook 的配置实现。
 description_en: Memory capture and report wrap-up - decide whether an experience is worth recording and which layer it belongs to (cross-project user-level memory L2 / project-level L3), condense long conversations into 3-7 actionable steps, and produce daily, weekly and monthly reports in a fixed format. Use when the user says "done for today, capture it", "remember this", "anything worth keeping from this conversation", or "wrap up the week and write the weekly report". Not for duplicate-file cleanup, folder tidying or other pure file operations, nor one-off long-text summaries and meeting minutes; not for project document governance or batch archiving (project-governance); does not cover scheduled-task or hook setup.
-version: 1.0.0
+version: 1.0.1
 author: zhoumo
 ---
 
@@ -209,13 +209,28 @@ frontmatter 九个字段（缺一即不合格）：`date` / `author` / `agent` /
 
 ## 六、硬红线
 
-1. **硬红线 1 · 凭据禁读禁写**：不读、不引用、不回显任何 `.credentials*` / `.env*` / `*token*` / `*secret*` / `id_rsa*` / Cookie 登录态。只能 `ls` 看存在性。
-2. **硬红线 2 · 日志 append-only**：不覆盖、不删行。纠错靠追加。
-3. **硬红线 3 · 满月沉淀 = 归档，不是删除**：满月的日报按自然月**移入 `Archive/YYYY-MM/` 保留**，不删；超量日志合并进项目长期记忆时，原文件同样保留——合并必然有损耗，而删了补不回。唯一例外是 §四 的 `_raw` 定期清理：删的是**原料**，且必须已有对应日报接手。细则见 `references/04-归档策略.md`（§一 有一起可查证的真实事故：README 写「已归档 33 篇」、目录内实际 0 篇——**说明写在了搬之前**）。
-4. **硬红线 4 · 一天一个日报文件**：同一日期只允许一份，已存在就改写，不新建副本。
-5. **硬红线 5 · 用户级主文件有长度上限**：超限时**加分册，不要硬删判据**。删掉的那条判据，下次就会以事故的形式回来。
-6. **硬红线 6 · 不替用户编偏好**：没听到的不写，拿不准的写"待确认"。
-7. **硬红线 7 · 写完核一次编码**：中文文件落盘后用二进制核 LF / UTF-8，Git Bash 的 heredoc 会吞中文留坏字节。
+**这 7 条分两种读法，先认清你站在哪一边。** 每条的标题后面标了是哪一种：
+
+- **【使用】照做**：装上它的人、以及任何宿主——看见了就执行，不用问谁。
+- **【维护】遇到就停、问人**：会改结构或会删东西的，**不自己决定**，把判据摆出来让人拍板。
+
+> **这不是「谁重要」的分法，是「谁有权决定」的分法。** 标【维护】的同样不能破，区别只在于：破不破不由你单方面判定，得有人点头。
+
+1. **硬红线 1 · 凭据禁读禁写**【使用】：不读、不引用、不回显任何 `.credentials*` / `.env*` / `*token*` / `*secret*` / `id_rsa*` / Cookie 登录态。只能 `ls` 看存在性。
+2. **硬红线 2 · 日志 append-only**【使用】：不覆盖、不删行。纠错靠追加。
+3. **硬红线 3 · 满月沉淀 = 归档，不是删除**【使用】：满月的日报按自然月**移入 `Archive/YYYY-MM/` 保留**，不删；超量日志合并进项目长期记忆时，原文件同样保留——合并必然有损耗，而删了补不回。细则见 `references/04-归档策略.md`（§一 有一起可查证的真实事故：README 写「已归档 33 篇」、目录内实际 0 篇——**说明写在了搬之前**）。**唯一的删除例外是 §四 的 `_raw` 定期清理，那属维护侧，见本节末。**
+4. **硬红线 4 · 一天一个日报文件**【使用】：同一日期只允许一份，已存在就改写，不新建副本。
+5. **硬红线 5 · 用户级主文件有长度上限**【维护】：超限时**加分册，不要硬删判据**。删掉的那条判据，下次就会以事故的形式回来。**「加哪个分册、旧内容怎么分」不由你定**——见本节末。
+6. **硬红线 6 · 不替用户编偏好**【使用】：没听到的不写，拿不准的写"待确认"。
+7. **硬红线 7 · 写完核一次编码**【使用】：中文文件落盘后用二进制核 LF / UTF-8，Git Bash 的 heredoc 会吞中文留坏字节。
+
+**标【维护】的撞上时，只做这一件事：把判据报出来，别自己动手。**
+
+| 撞上什么 | 你报什么（判据） | 你不做什么 |
+| :--- | :--- | :--- |
+| 主文件超长（红线 5） | 「`<用户级主文件>` 已 N 行、上限 M 行」+ 建议按哪个主题拆分册 | 不自己搬段、不自己删条 |
+| `_raw` 到期（红线 3 的例外） | 「`_archive/<宿主>/YYYY-MM` 已有 X 篇满 keep_months+1 月」+ 逐篇对应的日报在不在、是不是空壳 | **不删**，删不删由人定（三条校验见 `references/04-归档策略.md` §四之二） |
+| 要改 `_归档/` 结构 / `.gitignore` / 版本号 | 说明为什么必须改、不改会怎样 | 不顺手改，遇到就停 |
 
 ---
 
@@ -239,7 +254,7 @@ frontmatter 九个字段（缺一即不合格）：`date` / `author` / `agent` /
 | 脚本 | 管什么 | 用法 |
 | :--- | :--- | :--- |
 | `scripts/check_profile.py` | 体检 `<配置目录>/profile.json`：字段填没填、路径通不通、是否走过首次引导 | 在技能目录下执行 `python -X utf8 scripts/check_profile.py`；任意目录用 `python -X utf8 <技能目录>/scripts/check_profile.py` |
-| `scripts/selftest.py` | 结构自检（8 项 · 6 个检查函数）+ 记忆分流演示，零配置可跑 | 同上，把脚本名换成 `scripts/selftest.py`；**不要传 `--skill-dir .`**——`.` 按调用时 cwd 解析，换个目录就会去自检错的目录、还可能报全绿；确需指定就写绝对路径 |
+| `scripts/selftest.py` | 结构自检（8 项 · 6 个检查函数）+ 记忆分流演示，零配置可跑；**加 `--runtime` 改查运行时**：raw 有没有断流 / 日报有没有断档 / 满月有没有没搬 / raw 有没有到期（流水不在 `<memory_root>/_raw` 时用 `--raw-root` 指一次；定时任务查不到，只列人工核对清单） | 同上，把脚本名换成 `scripts/selftest.py`；**不要传 `--skill-dir .`**——`.` 按调用时 cwd 解析，换个目录就会去自检错的目录、还可能报全绿；确需指定就写绝对路径 |
 
 - `scripts/check_profile.py` 退出码：`0` 全过 · `1` 有阻塞 · `2` 找不到配置 · `3` 可用但未引导；「有阻塞」优先于「未引导」。
 - `scripts/selftest.py` 退出码：`0` 通过 · `1` 有阻塞；加 `--demo-only` 只跑演示，不碰文件系统。
@@ -249,7 +264,7 @@ frontmatter 九个字段（缺一即不合格）：`date` / `author` / `agent` /
 
 ## 九、边界：本技能不做什么
 
-- **不管内容从哪来**（hook / 定时任务 / 会话读回）：链路与接线在 `references/03-输入链路与接线.md`；**未经用户确认不建任何定时任务**，建之前先认领已有同职责任务——接线红线 1–3 见 `references/03-输入链路与接线.md` §九。
+- **不管内容从哪来**（hook / 定时任务 / 会话读回）：链路与接线在 `references/03-输入链路与接线.md`；**未经用户确认不建任何定时任务**，建之前先认领已有同职责任务——接线红线 1–3 见 `references/03-输入链路与接线.md` §九。**要给别人装时，四条任务的骨架用 `assets/任务模板-对外版.md`（无本机路径版），不要复制本机任务原文。**
 - **不管项目文档治理与按批次归档**（`_归档/<批次>/`）：归 `project-governance`，划界表见 `references/04-归档策略.md` §九。
 - **不写 L1 用户画像、不碰凭据、不删任何原文**：硬红线 1–7 见 §六。
 - **只有对话、读不到文件的宿主**：降级为判定与路由，**不承诺落盘**。

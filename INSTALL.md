@@ -71,7 +71,7 @@
 
 | 给 | 不给 |
 | :--- | :--- |
-| `SKILL.md` / `references/` / `scripts/` / `profile.example.json` / `leakguard.example.json` / 本文件 | `<配置目录>/profile.json`（真配置，含本机路径与个人信息） |
+| `SKILL.md` / `references/` / `scripts/` / `assets/`（四条定时任务骨架 `assets/任务模板-对外版.md`，无本机路径）/ `profile.example.json` / `leakguard.example.json` / 本文件 | `<配置目录>/profile.json`（真配置，含本机路径与个人信息） |
 | 目录名保持 `self-evolution` | 带真实姓名 / 工号 / 盘符路径的调试产物 |
 | 脱敏自检用 `scripts/selftest.py` | 宿主专属的 hook 脚本（`<宿主脚本目录>/capture-turn.py` 一类属用户侧资产，见 `references/03-输入链路与接线.md` §7.2） |
 | 目录里**不得有** `__pycache__` / `.pyc` / `.DS_Store`（整目录复制装法不会自动排除，打包前手动清） | 陈旧构建产物（会带进用户机器，且其中的旧字节码会让自检读到旧表） |

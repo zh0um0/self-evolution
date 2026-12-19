@@ -14,6 +14,7 @@
 """
 
 import argparse
+import datetime
 import json
 import os
 import re
@@ -521,6 +522,225 @@ def run_demo():
 
 # ==================== 入口 ====================
 
+def _load_real_profile():
+    """读用户级真配置。读不到返回 (None, 应放的位置)。"""
+    cfg = os.path.join(os.path.expanduser("~"), CONFIG_ROOT_NAME, SKILL_NAME, REAL_PROFILE)
+    try:
+        with open(cfg, "rb") as fh:
+            data = json.loads(fh.read().decode("utf-8-sig"))
+        return (data, cfg) if isinstance(data, dict) else (None, cfg)
+    except (OSError, ValueError):
+        return None, cfg
+
+
+def _expand_path(value):
+    """把配置里的路径换成可判定的绝对路径；空值返回空串。"""
+    if not isinstance(value, str) or not value.strip():
+        return ""
+    p = os.path.expanduser(value.strip().replace("\\", "/"))
+    return os.path.abspath(p)
+
+
+def _ym_index(year, month):
+    return year * 12 + (month - 1)
+
+
+def _dir_month(name):
+    m = re.match(r"^(\d{4})-(\d{2})$", name)
+    return (int(m.group(1)), int(m.group(2))) if m else None
+
+
+def _file_date(name):
+    m = re.match(r"^(\d{4})-(\d{2})-(\d{2})", name)
+    return (int(m.group(1)), int(m.group(2)), int(m.group(3))) if m else None
+
+
+def _newest_mtime(path):
+    """目录里最新的文件修改时间对应的日期；一个文件都没有返回 None。"""
+    newest = None
+    for dirpath, _dirnames, filenames in os.walk(path):
+        for name in filenames:
+            try:
+                ts = os.path.getmtime(os.path.join(dirpath, name))
+            except OSError:
+                continue
+            if newest is None or ts > newest:
+                newest = ts
+    if newest is None:
+        return None
+    return datetime.date.fromtimestamp(newest)
+
+
+def run_runtime_checks(days=7, raw_root=""):
+    """运行时体检：查「配置在、动作无」这类只有跑起来才暴露的问题。
+
+    结构自检查不出这些：目录在、配置对、脚本全绿，但流水已经断了两周——
+    这类问题没有任何报错信号，只能主动去数文件。**本函数只读**：不建目录、不改文件、不删东西。
+
+    查不出的：宿主到底有没有配那四条定时任务。脚本碰不到宿主的任务接口，
+    硬编一个「已检查」比不查更糟，所以这部分只列人工核对清单。
+    """
+    today = datetime.date.today()
+    cur = _ym_index(today.year, today.month)
+    blockers = 0
+    warnings = 0
+
+    print("运行时体检 · 最近 {} 天 · 今天 {}".format(days, today.isoformat()))
+    print("")
+
+    profile, cfg_path = _load_real_profile()
+    if profile is None:
+        print("[{}] 读不到配置：{}".format(MARK_FAIL, cfg_path))
+        print("      运行时体检必须先有 profile.json——要知道去哪数文件；先跑 check_profile.py 或走首次引导")
+        print("")
+        print("结论：1 项阻塞 —— 没有配置，等于链路还没接")
+        return 1, 0
+    print("[{}] 配置 {}".format(MARK_OK, cfg_path))
+
+    memory_root = _expand_path(profile.get("memory_root"))
+    report_dir = _expand_path(profile.get("report_dir"))
+    archive_cfg = profile.get("archive") if isinstance(profile.get("archive"), dict) else {}
+    keep = archive_cfg.get("keep_months", 0)
+    keep = keep if isinstance(keep, int) and keep >= 0 else 0
+    archivist = str(archive_cfg.get("archivist") or "").strip()
+
+    # ---- 1. raw 热区：接上了没、断流了没 ----
+    # 流水根默认是 <memory_root>/_raw，但**不总是**：raw 写在宿主工作区
+    # （`<工作区>/.workbuddy/memory/_raw`）的情况很常见，那时按记忆根去找必然落空。
+    # 这种落空不许悄悄算「通过」，也不许直接算「阻塞」——要把两处路径都摆出来让人定。
+    explicit_raw = _expand_path(raw_root)
+    if explicit_raw:
+        raw_root_path = explicit_raw
+    else:
+        raw_root_path = os.path.join(memory_root, "_raw") if memory_root else ""
+    if not raw_root_path or not os.path.isdir(raw_root_path):
+        if explicit_raw:
+            print("[{}] 指定的流水根不存在：{}".format(MARK_FAIL, raw_root_path))
+            blockers += 1
+        elif memory_root:
+            print("[{}] 记忆根下没有 `_raw`：{}".format(MARK_WARN, raw_root_path))
+            print("      两种可能，别猜——分别看一眼就知道：")
+            print("      ① 流水写在宿主工作区（`<工作区>/.workbuddy/memory/_raw`）＝记忆根与流水根是两个位置，"
+                  "这时用 `--raw-root <路径>` 指一次，本项才算真的检查过")
+            print("      ② 哪都没有＝写入契约没接，那才是真的断")
+            print("      本项**不计阻塞也不计通过**：没找到不等于没问题，凭没找到说「全绿」比不查更糟")
+    else:
+        hosts = sorted(
+            d for d in os.listdir(raw_root_path)
+            if os.path.isdir(os.path.join(raw_root_path, d)) and not d.startswith("_"))
+        if not hosts:
+            loose = sorted(n for n in os.listdir(raw_root_path)
+                           if n.lower().endswith(".md") and _file_date(n))
+            if loose:
+                print("[{}] `{}` 下没有宿主目录，但根层有 {} 篇未分宿主的流水".format(
+                    MARK_WARN, raw_root_path, len(loose)))
+                print("      最新：{}；这些按 04 规则应带宿主层（`_raw/<宿主>/`），"
+                      "否则分不出哪条是哪家 agent 写的".format(loose[-1]))
+                print("      若已被 `<宿主>/` 下的真实流水接手，把它们移入 `_archive/` 保留即可（**不删**）")
+                warnings += 1
+            else:
+                print("[{}] `{}` 下没有任何宿主目录 —— 一篇流水都没写过".format(MARK_FAIL, raw_root_path))
+                print("      判据：`_raw/<宿主>/YYYY-MM-DD.md` 一个都不存在＝写入契约没接（不是「今天没干活」）")
+                blockers += 1
+        for host in hosts:
+            hp = os.path.join(raw_root_path, host)
+            newest = _newest_mtime(hp)
+            if newest is None:
+                print("[{}] `_raw/{}` 是空的 —— 这个宿主从没写过流水".format(MARK_FAIL, host))
+                blockers += 1
+                continue
+            gap = (today - newest).days
+            if gap > days:
+                print("[{}] `_raw/{}` 断流 {} 天（最新文件 {}）".format(MARK_WARN, host, gap, newest.isoformat()))
+                print("      要么这几天真没干活（那就该没有），要么 hook / 写入契约悄悄断了——后者不报错")
+                warnings += 1
+            else:
+                print("[{}] `_raw/{}` 最新 {}，在窗口内".format(MARK_OK, host, newest.isoformat()))
+
+    # ---- 2. 日报：有没有断 ----
+    if not report_dir or not os.path.isdir(report_dir):
+        print("[{}] 报表目录不存在：{}".format(MARK_FAIL, report_dir or "（profile.report_dir 为空）"))
+        blockers += 1
+        report_names = []
+    else:
+        report_names = [n for n in os.listdir(report_dir) if n.lower().endswith(".md")
+                        and os.path.isfile(os.path.join(report_dir, n))]
+        recent = []
+        for name in report_names:
+            d = _file_date(name)
+            if d and (today - datetime.date(*d)).days <= days and (today - datetime.date(*d)).days >= 0:
+                recent.append(name)
+        if recent:
+            print("[{}] 报表目录最近 {} 天有 {} 份日报".format(MARK_OK, days, len(recent)))
+        else:
+            print("[{}] 报表目录最近 {} 天一份日报都没有（共 {} 份历史）".format(
+                MARK_WARN, days, len(report_names)))
+            print("      同样分两种：这几天没干活 vs 定时任务没跑 / 跑了没落盘。看 `_raw` 有没有同时在断可分辨")
+            warnings += 1
+
+    # ---- 3. 满月未归档（日报冷区，不带宿主层）----
+    if report_dir and os.path.isdir(report_dir):
+        stale = []
+        for name in report_names:
+            d = _file_date(name)
+            if not d:
+                continue
+            if _ym_index(d[0], d[1]) + (keep + 1) <= cur:
+                stale.append(name)
+        if stale:
+            print("[{}] 满月未归档 {} 篇（keep_months={}）".format(MARK_WARN, len(stale), keep))
+            print("      目录：`{}/Archive/YYYY-MM/`（日报冷区**不带**宿主层）；例：{}".format(
+                report_dir, "、".join(sorted(stale)[:3])))
+            print("      归档是「搬」不是「删」；搬完才写 README，篇数按实测")
+            warnings += 1
+        else:
+            print("[{}] 没有满月未归档的日报".format(MARK_OK))
+
+    # ---- 4. raw 到期（只报待人工清理，本脚本不删任何东西）----
+    raw_cold = os.path.join(raw_root_path, "_archive") if raw_root_path else ""
+    threshold = max(2, keep + 1)
+    if raw_cold and os.path.isdir(raw_cold):
+        due = []
+        for host in sorted(os.listdir(raw_cold)):
+            hp = os.path.join(raw_cold, host)
+            if not os.path.isdir(hp):
+                continue
+            for month_name in sorted(os.listdir(hp)):
+                mp = os.path.join(hp, month_name)
+                ym = _dir_month(month_name)
+                if not os.path.isdir(mp) or not ym:
+                    continue
+                if _ym_index(*ym) + threshold <= cur:
+                    n = len([f for f in os.listdir(mp) if os.path.isfile(os.path.join(mp, f))])
+                    due.append((host, month_name, n))
+        if due:
+            total = sum(n for _, _, n in due)
+            print("[{}] raw 到期 {} 篇（满 {} 月，待**人工**清理）".format(MARK_WARN, total, threshold))
+            for host, month_name, n in due[:5]:
+                print("      `_raw/_archive/{}/{}` —— {} 篇".format(host, month_name, n))
+            print("      本脚本与定时任务都**不删**：删前须核「对应日报存在且不是空壳」，删不删由人定")
+            warnings += 1
+        else:
+            print("[{}] 没有到期的 raw 冷区批次".format(MARK_OK))
+    elif raw_cold:
+        print("[{}] 还没有 raw 冷区（`_archive` 不存在）—— 满月搬移尚未发生过，正常".format(MARK_INFO))
+
+    # ---- 5. 定时任务：查不到，只能列人工核对清单 ----
+    print("")
+    print("[{}] 定时任务：脚本碰不到宿主任务接口，**未检查**。人工核这四条在不在：".format(MARK_INFO))
+    print("      22:00 日报 / 周一 08:00 周报 / 次月 1 日 22:30 月报 / 周六 07:00 巡检")
+    print("      责任人（archivist）：{}".format(archivist or "（留空＝本 agent 自己）"))
+    print("      判据：任务列表里**有同名同职责任务**即可，不要求叫这个名字；缺哪条补哪条，已在跑同一件事的改它、别新建")
+
+    print("")
+    if blockers:
+        print("结论：{} 项阻塞 · {} 项提醒 —— 有阻塞说明链路没接上或断了，先修再接别的".format(
+            blockers, warnings))
+        return blockers, warnings
+    print("结论：运行时体检无阻塞 · {} 项提醒（提醒不等于坏，按上面判据分辨）".format(warnings))
+    return 0, warnings
+
+
 class ChineseArgumentParser(argparse.ArgumentParser):
     """把 argparse 的英文帮助与默认退出码改成中文。
 
@@ -564,6 +784,14 @@ def parse_args(argv):
                         help="skill 根目录；不填则从脚本位置推断（脚本上两级）")
     parser.add_argument("--demo-only", action="store_true",
                         help="只跑记忆分流演示，不做结构自检（不碰文件系统）")
+    parser.add_argument("--runtime", action="store_true",
+                        help="跑运行时体检：raw 有没有断流、日报有没有断、满月有没有没搬、"
+                             "raw 有没有到期（只读；查不出定时任务，那部分列人工核对清单）")
+    parser.add_argument("--days", metavar="<N>", type=int, default=7,
+                        help="运行时体检的「最近」窗口天数，默认 7")
+    parser.add_argument("--raw-root", metavar="<路径>", default="",
+                        help="流水根目录；不填则用 <memory_root>/_raw。"
+                             "raw 实际写在宿主工作区时（如 <工作区>/.workbuddy/memory/_raw），用它指一次")
     return parser.parse_args(argv)
 
 
@@ -576,6 +804,11 @@ def main(argv=None):
             pass
 
     args = parse_args(argv)
+
+    # 运行时体检：只读，调的是磁盘上真实发生的痕迹，跟结构自检互不依赖
+    if args.runtime:
+        blockers, _warnings = run_runtime_checks(days=max(1, args.days), raw_root=args.raw_root)
+        return EXIT_BLOCKED if blockers else EXIT_PASS
 
     # 演示段不碰文件系统：先跑它，装坏了目录的人也能先看到判据长什么样
     if args.demo_only:
