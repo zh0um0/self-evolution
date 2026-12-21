@@ -6,11 +6,14 @@
 
 一套给 AI 助手使用的记忆规则：一条经验该不该记、记在哪一层、什么时候拿出来用。
 
+*A memory and reporting skill for AI assistants: decide what to record, where it lives, and when to use it.*
+
 ![version](https://img.shields.io/badge/version-1.0.9-4f46e5?style=flat-square)
 ![license](https://img.shields.io/badge/license-MIT-16a34a?style=flat-square)
 ![python](https://img.shields.io/badge/python-3-3776AB?style=flat-square)
+![selftest](https://github.com/zh0um0/self-evolution/actions/workflows/selftest.yml/badge.svg)
 
-<a href="#快速开始">快速开始</a> · <a href="#工作流程">工作流程</a> · <a href="#记忆分三层">记忆分三层</a> · <a href="#安装方式">安装方式</a>
+<a href="#快速开始">快速开始</a> · <a href="#工作流程">工作流程</a> · <a href="#输出长什么样">输出长什么样</a> · <a href="#记忆分三层">记忆分三层</a> · <a href="#安装方式">安装方式</a>
 
 </div>
 
@@ -57,6 +60,70 @@ flowchart LR
 | 「这周收尾，出周报」 | 按固定格式生成周报 |
 | 「这月收尾，出月报」 | 汇总当月交付、指标变化和规则调整 |
 | 「把这次的坑记到某项目里」 | 只写入该项目的记录，不影响其他项目 |
+
+## 输出长什么样
+
+下面是一条日报和一份周报的合成示例（人名、项目名均为虚构），用来展示成品格式；实际格式以 [references/02-报表模板.md](references/02-报表模板.md) 为准。
+
+<details>
+<summary>日报示例（一天一个文件）</summary>
+
+````markdown
+---
+date: 2026-01-15
+author: 阿明 & WorkBuddy
+agent: WorkBuddy
+signal: high
+cross: none
+decision: 数据备份改为每日增量，保留 14 天
+human_state: normal
+tags: [备份, 运维]
+topics: [数据安全]
+---
+
+## 💼 实操推进与工作交付 (Work & Output)
+
+- `ops/backup.sh`：备份脚本改为每日增量，已连续 3 天验证通过
+- `docs/备份预案.md`：补充恢复演练步骤（恢复耗时约 12 分钟）
+
+## 🧠 技能增量与认知突破 (Learning & Progress)
+
+- 备份校验：只比文件数量会漏掉空文件，改为比对文件大小和校验和
+
+## 🔗 沉淀资产与下一步 (Assets & Next)
+
+- 下一步：第 4 周做一次完整恢复演练，记录实际耗时
+````
+
+</details>
+
+<details>
+<summary>周报示例（固定四板块，按助手分节）</summary>
+
+````markdown
+## 一、本周工作总结
+
+### [WorkBuddy]
+
+- 备份脚本改为每日增量，连续 3 天验证通过；恢复步骤已补进预案文档
+
+## 二、本周未完成
+
+### [WorkBuddy]
+
+- 完整恢复演练未开始：测试环境排期到下周
+
+## 三、下周工作计划
+
+1. 在测试环境完成一次完整恢复演练并记录耗时
+2. 整理备份检查清单，交给日常巡检使用
+
+## 四、其他事项
+
+- 无
+````
+
+</details>
 
 ## 记忆分三层
 
@@ -167,7 +234,7 @@ self-evolution/
     └── selftest.py           # 结构检查；加 --runtime 检查日常运行情况
 ```
 
-仓库根目录中的 `README.md`、`LICENSE` 和 `.gitignore` 仅用于 GitHub 展示与版本管理，不包含在技能压缩包中。
+仓库根目录中的 `README.md`、`LICENSE`、`.gitignore`、`.gitattributes`、`CHANGELOG.md` 以及 `.github/` 仅用于 GitHub 展示、版本管理与自动检查，不包含在技能压缩包中。
 
 </details>
 
@@ -201,4 +268,4 @@ python -X utf8 scripts/check_profile.py
 
 ## 许可
 
-[MIT](LICENSE) · © 2026 zhoumo
+[MIT](LICENSE) · [更新记录](CHANGELOG.md) · © 2026 zhoumo
