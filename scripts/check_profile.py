@@ -9,10 +9,11 @@
 （参数写错按 1 处理——2 已被「找不到配置」占用；口径见 `../SKILL.md` §八）
 
 用法：
-    python -X utf8 check_profile.py [--profile <path>]
+    python -X utf8 check_profile.py [--profile <path>] [--host <宿主标>]
 """
 
 import argparse
+import datetime
 import json
 import os
 import re
@@ -51,10 +52,23 @@ DEFAULT_THRESHOLD = 3
 # 多宿主共读，存角色会让两个宿主都以为归自己（重复搬）或都不搬（没人管）。
 # 也不设「只搬自己的」那一档：归档判据是时间不是作者，按作者分会让停用宿主的
 # 老文件永远没人搬（实测：Hermes 停用后 15 篇日报无人归档）。
-CURRENT_SCHEMA = 2
+CURRENT_SCHEMA = 3
 ARCHIVE_LABEL_RE = re.compile(r"^\[[A-Za-z][A-Za-z0-9]*\]$")
 ARCHIVE_NOTE_MODES = ("always", "never")
 ARCHIVE_DEFAULT_TEMPLATE = "<report_dir>/Archive/{YYYY}-{MM}"
+
+# ---------------- L2 位置是宿主级事实（v3 起，见 SKILL.md §〇.4） ----------------
+# 为什么 user_memory_file 允许「按宿主映射」而不是一个路径：
+#   L2 文件落在哪由**宿主自己**决定（WorkBuddy 是 ~/.workbuddy/user-<id>-personal/USER.md，
+#   豆包是 _AI_MEMORY/USER-MEMORY-豆包.md，Claude Code 是 CLAUDE.md，Cursor 是 AGENTS.md），
+#   四条路径彼此没有任何共同规律，推不出来，只能逐家填。
+# 为什么这件事必须解决：profile.json 是用户级单份、多宿主共读。单值字段只能对一家正确，
+#   另一家要么借用别人的 L2（把自己的记忆写进别人的文件），要么写了没人读。
+#   2026-12-15 实况：两个宿主先后写同一份 profile，最后落笔的那家把字段固定成了自己，
+#   留下两份 memory_root 不同的 .bak —— 这就是「谁最后写谁赢」的现场。
+# 单值不判死：单宿主机器上单值完全正确，升级不能把对的判成错，所以只 WARN 提示改映射。
+RECENT_DAYS = 30
+REPORT_HOST_RE = re.compile(r"^(\d{4}-\d{2}-\d{2})-(\[[A-Za-z][A-Za-z0-9]*\])")
 
 
 # ==================== 小工具 ====================
@@ -281,23 +295,138 @@ def check_memory_root(data, report):
     report.ok("memory_root 可达")
 
 
-def check_user_memory_file(data, report):
-    """user_memory_file 必填：非空、非占位；文件不存在只提醒，不阻塞（首次使用属正常）。"""
+def _hosts_written_within(dir_path, days=None):
+    """从日报文件名 `YYYY-MM-DD-[宿主]-主题.md` 里捡出宿主标。
+
+    判据用**磁盘上已有的证据**，不用人声明「我装了几家」：声明会漏、会过期，
+    而文件名是既成事实。days=None 表示不限时间（用于扫冷区）。
+    """
+    labels = set()
+    if not dir_path or not os.path.isdir(dir_path):
+        return labels
+    today = datetime.date.today()
+    try:
+        names = os.listdir(dir_path)
+    except OSError:
+        return labels
+    for name in names:
+        matched = REPORT_HOST_RE.match(name)
+        if not matched:
+            continue
+        if days is not None:
+            try:
+                day = datetime.datetime.strptime(matched.group(1), "%Y-%m-%d").date()
+            except ValueError:
+                continue
+            if (today - day).days > days:
+                continue
+        labels.add(matched.group(2))
+    return labels
+
+
+def _l2_path_problem(path):
+    """单个 L2 路径的判据：返回 (级别, 说明)。级别取 ok / warn / fail。"""
+    if _is_blank(path):
+        return "fail", "值为空"
+    if _is_placeholder(path):
+        return "fail", "仍是占位符，请替换成本机真实文件路径"
+    real = _norm(path)
+    if os.path.isfile(real):
+        return "ok", "可达"
+    if os.path.isdir(real):
+        return "warn", "指向的是目录，应该填文件（不影响先跑，用到时再改）"
+    return "warn", "文件尚不存在（首次使用属正常，首次写入会创建）"
+
+
+def _check_l2_coverage(data, report, configured):
+    """活跃宿主必须配齐，停用宿主只提醒。
+
+    「活跃」= 近 RECENT_DAYS 天在 report_dir 里写过日报（有证据）。
+    按历史扫的话，就得给已经停用的 Hermes 也编一个路径——那条路径没人读，
+    等于给自己造一条假证据，比漏配更坏。
+    """
+    report_dir = data.get("report_dir")
+    if _is_blank(report_dir) or _is_placeholder(report_dir):
+        return
+    report_dir = _norm(report_dir)
+    hot = _hosts_written_within(report_dir, RECENT_DAYS)
+    cold = _hosts_written_within(os.path.join(report_dir, "Archive")) - hot
+    if configured is None:
+        if len(hot) > 1:
+            report.warn("近 {} 天有 {} 家宿主在写日报（{}），但 user_memory_file 是单值："
+                        "只能对其中一家正确，其余各家会把记忆写进同一份文件".format(
+                            RECENT_DAYS, len(hot), "、".join(sorted(hot))))
+        return
+    missing_hot = sorted(hot - configured)
+    if missing_hot:
+        report.fail("这些宿主近 {} 天还在写日报，但 user_memory_file 里没有它们的 L2 路径：{}"
+                    "（缺一家，那家就会借用别人的 L2——记忆写到别人身上，且不报错）".format(
+                        RECENT_DAYS, "、".join(missing_hot)))
+    elif hot:
+        report.ok("活跃宿主的 L2 路径已配齐：{}".format("、".join(sorted(hot))))
+    missing_cold = sorted(cold - configured)
+    if missing_cold:
+        report.warn("这些宿主已停用（日报只在冷区），未配 L2 属正常、不影响使用：{}"
+                    "（真要恢复使用再补，不必现在为它编一个没人读的路径）".format(
+                        "、".join(missing_cold)))
+
+
+def check_user_memory_file(data, report, host=None):
+    """user_memory_file 必填，两态：
+
+    ① 映射 {"[宿主标]": "路径"} —— 多宿主共读的正确写法（v3 起推荐）；
+    ② 字符串 —— 老式单值，单宿主机器上完全正确，只提醒、不阻塞。
+    """
     value = data.get("user_memory_file")
-    if _is_blank(value):
+    if value is None:
         report.fail("user_memory_file 未填写（必填，应指向用户级跨项目记忆文件）")
         return
-    if _is_placeholder(value):
-        report.fail("user_memory_file 仍是占位符：{}（请替换成本机真实文件路径）".format(value))
+
+    if isinstance(value, str):
+        if _is_blank(value):
+            report.fail("user_memory_file 未填写（必填，应指向用户级跨项目记忆文件）")
+            return
+        level, detail = _l2_path_problem(value)
+        message = "user_memory_file（单值）{}：{}".format(detail, _norm(value))
+        {"ok": report.ok, "warn": report.warn, "fail": report.fail}[level](message)
+        report.warn("user_memory_file 是单值：它只能对**一家**宿主正确，另一家会把记忆写进同一份文件。"
+                    "多宿主共读请改成映射：{\"[WorkBuddy]\": \"…/USER.md\", \"[Doubao]\": \"…/USER-MEMORY-豆包.md\"}"
+                    "——单宿主机器上保持单值也可以，故本条只提醒、不阻塞")
+        _check_l2_coverage(data, report, configured=None)
         return
-    path = _norm(value)
-    if os.path.isfile(path):
-        report.ok("user_memory_file 可达")
+
+    if not isinstance(value, dict):
+        report.fail("user_memory_file 必须是字符串或映射（当前：{!r}）".format(value))
         return
-    if os.path.isdir(path):
-        report.warn("user_memory_file 指向的是一个目录，应该填文件：{}（不影响先跑，用到时再改）".format(path))
+    if not value:
+        report.fail("user_memory_file 是空映射：至少要填当前宿主的 L2 路径")
         return
-    report.warn("user_memory_file 指向的文件尚不存在（首次使用属正常，首次写入会创建）：{}".format(path))
+
+    bad_keys = [key for key in value if not ARCHIVE_LABEL_RE.match(str(key))]
+    if bad_keys:
+        report.fail("user_memory_file 的键必须是宿主标格式 [Xxx]（半角方括号 + 纯英文数字），"
+                    "这几项不合规：{}（写成 [3自制skill] 这种不报错，但按宿主标取用时永远取不到）".format(
+                        "、".join(str(key) for key in bad_keys)))
+        return
+
+    for key in sorted(value, key=str):
+        level, detail = _l2_path_problem(value[key])
+        message = "user_memory_file{} {}：{}".format(key, detail, _norm(value[key] or ""))
+        {"ok": report.ok, "warn": report.warn, "fail": report.fail}[level](message)
+
+    if host:
+        label = host if host.startswith("[") else "[{}]".format(host.strip("[]"))
+        if label not in value:
+            report.fail("当前宿主 {} 没有配 L2 路径（映射里有：{}）。"
+                        "**不许退回猜测一个路径**——写到不会被读的地方，等于写了没写，且不报错".format(
+                            label, "、".join(sorted(str(k) for k in value))))
+            return
+        report.ok("当前宿主 {} 的 L2 已配：{}".format(label, _norm(value[label])))
+    else:
+        report.info("未指定 --host：跳过「当前宿主能否取到 L2」这一条。"
+                    "装载后自查请带 --host [你自己的宿主标]，否则这一条等于没查")
+
+    _check_l2_coverage(data, report, configured=set(value))
 
 
 def check_report_dir(data, report):
@@ -543,6 +672,9 @@ def parse_args(argv):
                         help="手动指定配置文件路径；不填则先找用户级 "
                              "~/.agent-skill-config/self-evolution/profile.json，"
                              "再回退技能目录")
+    parser.add_argument("--host", metavar="<宿主标>", default="",
+                        help="你自己这个宿主的标记（如 [WorkBuddy] 或 WorkBuddy）；填了才校验"
+                             "「当前宿主能否取到 L2 路径」这一条，不填则该项跳过并给出提示")
     return parser.parse_args(argv)
 
 
@@ -573,7 +705,7 @@ def main(argv=None):
         return EXIT_BLOCKED
 
     check_memory_root(data, report)
-    check_user_memory_file(data, report)
+    check_user_memory_file(data, report, host=args.host)
     check_report_dir(data, report)
     check_promotion_threshold(data, report)
     check_schema_version(data, report)

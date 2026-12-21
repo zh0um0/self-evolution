@@ -657,6 +657,48 @@ def run_runtime_checks(days=7, raw_root=""):
             else:
                 print("[{}] `_raw/{}` 最新 {}，在窗口内".format(MARK_OK, host, newest.isoformat()))
 
+        # ---- 1b. 块头方括号里到底放了什么（2026-12-19 真机测试抓到的静默错）----
+        # 目录层可以是对的（`_raw/WorkBuddy/`），块头却写成 `[3自制skill]`（项目目录名）——
+        # 两边不一致、**不报错**，但宿主标正则一块都匹配不上，于是「月报按宿主分节」
+        # 「按宿主标归档」会静默漏掉整块。这类错只能靠看块头文本发现。
+        try:
+            hosts_now = [d for d in os.listdir(raw_root_path)
+                         if os.path.isdir(os.path.join(raw_root_path, d))
+                         and not d.startswith(("_", "."))]
+        except OSError:
+            hosts_now = []
+        bad_headers, checked, samples = 0, 0, []
+        for host in hosts_now:
+            hp = os.path.join(raw_root_path, host)
+            try:
+                names = sorted([n for n in os.listdir(hp) if n.lower().endswith(".md")], reverse=True)[:3]
+            except OSError:
+                continue
+            for name in names:
+                try:
+                    with open(os.path.join(hp, name), encoding="utf-8", errors="replace") as f:
+                        for line in f:
+                            if not line.startswith("### "):
+                                continue
+                            checked += 1
+                            matched = re.match(r"^###\s+\S+\s+\[([^\]]*)\]", line)
+                            tag = matched.group(1) if matched else ""
+                            if not re.match(r"^[A-Za-z][A-Za-z0-9]*$", tag):
+                                bad_headers += 1
+                                if len(samples) < 3:
+                                    samples.append("{} / {}：{}".format(host, name, line.strip()[:56]))
+                except OSError:
+                    continue
+        if bad_headers:
+            print("[{}] 块头方括号里不是宿主标：{} 处（共看 {} 个块）".format(MARK_WARN, bad_headers, checked))
+            for item in samples:
+                print("      - {}".format(item))
+            print("      判据：方括号**只放宿主标**（`[WorkBuddy]`），项目名 / 阶段名放 `·` 后面。")
+            print("      填成项目名不报错，但宿主标正则一块都匹配不上 —— 月报按宿主分节会静默漏整块。")
+            warnings += 1
+        elif checked:
+            print("[{}] 块头宿主标格式正确（看 {} 个块）".format(MARK_OK, checked))
+
     # ---- 2. 日报：有没有断 ----
     if not report_dir or not os.path.isdir(report_dir):
         print("[{}] 报表目录不存在：{}".format(MARK_FAIL, report_dir or "（profile.report_dir 为空）"))
