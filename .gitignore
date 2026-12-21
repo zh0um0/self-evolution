@@ -1,0 +1,21 @@
+# 真实配置：含本机路径与个人信息，永不入库
+profile.json
+leakguard.json
+
+# Python 缓存（校验器查不到，必须靠这里挡）
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+
+# 编辑器 / 系统
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# 临时产物
+*.tmp
+*.bak
+*.bak.*
