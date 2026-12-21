@@ -1,9 +1,9 @@
 ---
 name: self-evolution
-description: 记忆沉淀与报表收口：判断一条经验该不该写、该进哪一层（跨项目用户级记忆 L2 / 项目级 L3），把长对话精炼成 3-7 条可照做的动作句，并按固定格式产出日报、周报、月报。用户说「收工了，沉淀一下」「把这个记住」「这次对话有什么值得记的」「这周收尾，出周报」时使用。不用于重复文件清理、目录整理这类纯文件操作，也不做一次性长文摘要与会议纪要；不负责项目文档治理与按批次归档（归 project-governance）；不涉及定时任务与 hook 的配置实现。
-description_zh: 记忆沉淀与报表收口：判断经验该不该写、该进哪层（跨项目用户级记忆 L2 / 项目级 L3），把长对话精炼成 3-7 条可照做的动作句，按固定格式出日报、周报、月报。用户说「收工了，沉淀一下」「把这个记住」「这次对话有什么值得记的」「这周收尾，出周报」时使用。不用于重复文件清理、目录整理这类纯文件操作，也不做一次性长文摘要与会议纪要；不负责项目文档治理与按批次归档（归 project-governance）；不涉及定时任务与 hook 的配置实现。
-description_en: Memory capture and report wrap-up - decide whether an experience is worth recording and which layer it belongs to (cross-project user-level memory L2 / project-level L3), condense long conversations into 3-7 actionable steps, and produce daily, weekly and monthly reports in a fixed format. Use when the user says "done for today, capture it", "remember this", "anything worth keeping from this conversation", or "wrap up the week and write the weekly report". Not for duplicate-file cleanup, folder tidying or other pure file operations, nor one-off long-text summaries and meeting minutes; not for project document governance or batch archiving (project-governance); does not cover scheduled-task or hook setup.
-version: 1.0.6
+description: 记忆沉淀与报表收口：判断一条经验该不该写、该进哪一层（跨项目用户级记忆 L2 / 项目级 L3），把长对话精炼成 3-7 条可照做的动作句，并按固定格式产出日报、周报、月报。用户说「收工了，沉淀一下」「把这个记住」「这次对话有什么值得记的」「这周收尾，出周报」时使用。不用于重复文件清理、目录整理这类纯文件操作，也不做一次性长文摘要与会议纪要；不负责项目文档治理与按批次归档；不涉及定时任务与 hook 的配置实现。
+description_zh: 记忆沉淀与报表收口：判断经验该不该写、该进哪层（跨项目用户级记忆 L2 / 项目级 L3），把长对话精炼成 3-7 条可照做的动作句，按固定格式出日报、周报、月报。用户说「收工了，沉淀一下」「把这个记住」「这次对话有什么值得记的」「这周收尾，出周报」时使用。不用于重复文件清理、目录整理这类纯文件操作，也不做一次性长文摘要与会议纪要；不负责项目文档治理与按批次归档；不涉及定时任务与 hook 的配置实现。
+description_en: Memory capture and report wrap-up - decide whether an experience is worth recording and which layer it belongs to (cross-project user-level memory L2 / project-level L3), condense long conversations into 3-7 actionable steps, and produce daily, weekly and monthly reports in a fixed format. Use when the user says "done for today, capture it", "remember this", "anything worth keeping from this conversation", or "wrap up the week and write the weekly report". Not for duplicate-file cleanup, folder tidying or other pure file operations, nor one-off long-text summaries and meeting minutes; not for project document governance or batch archiving; does not cover scheduled-task or hook setup.
+version: 1.0.7
 author: zhoumo
 ---
 
@@ -23,7 +23,7 @@ author: zhoumo
 
 1. **文件去重 / 目录整理 / 桌面清理**这类纯文件操作——本技能不给清理流程，也不动你没让动的文件。
 2. **一次性长文摘要、会议纪要、录音转稿整理**——那是一次性成稿，不进记忆层、不落日报。
-3. **项目文档治理与 `_归档/<批次>/`**——归 `project-governance`，划界表见 `references/04-归档策略.md` §九。
+3. **项目文档治理与 `_归档/<批次>/`**——不在本技能范围内。
 4. **定时任务与 hook 的配置实现**——本技能只给判据与话术，不代配；接线细节见 `INSTALL.md` §零 与 `references/03-输入链路与接线.md`。
 
 ---
@@ -276,6 +276,6 @@ frontmatter 九个字段（缺一即不合格）：`date` / `author` / `agent` /
 ## 九、边界：本技能不做什么
 
 - **不管内容从哪来**（hook / 定时任务 / 会话读回）：链路与接线在 `references/03-输入链路与接线.md`；**未经用户确认不建任何定时任务**，建之前先认领已有同职责任务——接线红线 1–3 见 `references/03-输入链路与接线.md` §九。**要给别人装时，四条任务的骨架用 `assets/任务模板-对外版.md`（无本机路径版），不要复制本机任务原文。**
-- **不管项目文档治理与按批次归档**（`_归档/<批次>/`）：归 `project-governance`，划界表见 `references/04-归档策略.md` §九。
+- **不管项目文档治理与按批次归档**（`_归档/<批次>/`）——不在本技能范围内。
 - **不写 L1 用户画像、不碰凭据、不删任何原文**：硬红线 1–7 见 §六。
 - **只有对话、读不到文件的宿主**：降级为判定与路由，**不承诺落盘**。

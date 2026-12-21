@@ -39,7 +39,7 @@ GUIDE_REF = "references/00-首次引导.md"
 # 用户级配置根目录（相对用户主目录）。放在这里而不是 skill 目录，理由有两条：
 #   ① 技能目录会被覆盖更新（重装 / 升级 / 换机器拷贝），配置留在里面等于每次都要重填；
 #   ② profile.json 含本机真实路径，本就不该跟着包走。
-# 位置规则两个 skill 通用，治理侧同源改造须与此一致。
+# 位置规则通用（同源改造须与此一致）。
 CONFIG_ROOT_NAME = ".agent-skill-config"
 
 DEFAULT_THRESHOLD = 3

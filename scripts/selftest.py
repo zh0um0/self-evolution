@@ -385,7 +385,7 @@ def _scan_package_junk(skill_dir):
     """
     junk = []
     for dirpath, dirnames, filenames in os.walk(skill_dir):
-        dirnames.sort()
+        dirnames[:] = sorted(d for d in dirnames if d != ".git")
         if "__pycache__" in dirnames:
             junk.append("{}/".format(_rel(os.path.join(dirpath, "__pycache__"), skill_dir)))
         for name in sorted(filenames):
@@ -397,7 +397,8 @@ def _scan_package_junk(skill_dir):
 def check_path_leaks(skill_dir, report):
     """真实路径泄漏（❌）：全目录扫盘符 / UNC 共享路径与关键词表，分发前必查。
 
-    跳过 __pycache__ 与 .pyc/.pyo：字节码里嵌着源码的字符串常量（含关键词表本身），
+    跳过 .git 与 __pycache__、.pyc/.pyo：仓库根即技能目录时 .git 内是版本元数据（hooks 样例、历史对象），
+    不是包内容；字节码里嵌着源码的字符串常量（含关键词表本身），
     扫 pyc 必然自命中，制造假警报；这些文件本身也不该进包——所以顺手把它们
     作为**提醒**报出来（不计入 8 项结构结论），否则杂质会藏进扫描盲区。
     """
@@ -406,7 +407,7 @@ def check_path_leaks(skill_dir, report):
     hits = []
     scanned = 0
     for dirpath, dirnames, filenames in os.walk(skill_dir):
-        dirnames[:] = sorted(d for d in dirnames if d != "__pycache__")
+        dirnames[:] = sorted(d for d in dirnames if d not in ("__pycache__", ".git"))
         for name in sorted(filenames):
             if name.endswith((".pyc", ".pyo")):
                 continue
