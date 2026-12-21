@@ -2,7 +2,7 @@
 
 > 让 AI 助手记住做过的事：把一天的活沉淀成下次能直接照做的东西，并按固定格式出日报、周报、月报。
 
-![version](https://img.shields.io/badge/version-1.0.7-4f46e5?style=flat-square)
+![version](https://img.shields.io/badge/version-1.0.8-4f46e5?style=flat-square)
 ![license](https://img.shields.io/badge/license-MIT-16a34a?style=flat-square)
 ![python](https://img.shields.io/badge/python-3-3776AB?style=flat-square)
 
@@ -86,9 +86,9 @@ flowchart LR
 
 ## 装完是什么样
 
-**首次加载**只问一次，一次问完：
+**首次加载**只问一次，一次问完，用问句聊着问：
 
-1. 用四句话说清这套方式：为什么要有、怎么分层、每条写成什么样、卡在哪一步
+1. 先用一段口语说清这套方式：为什么要有 → 怎么分层 → 每条写成什么样 → 卡在哪一步
 2. **三项配置**（记忆根目录 / 报表目录 / 晋升阈值）——都带默认值，你可以一句「都按默认」
 3. **一项授权**：周报、月报和满月归档归哪一方。多助手共库时必须有唯一责任人，否则两边都以为对方会做——真实情况是 55 篇日报就这么堆了两个月
 4. **两项机器事实**：平时几点关电脑、客户端会不会常驻——问一次写进配置，之后不再问
@@ -143,7 +143,7 @@ self-evolution/
 ├── profile.example.json      # 配置模板（复制成 profile.json 后填写）
 ├── leakguard.example.json    # 脱敏关键词表模板（可选）
 ├── references/
-│   ├── 00-首次引导.md         # 首次加载的四步流程与话术
+│   ├── 00-首次引导.md         # 首次加载的流程与话术（口语引用版）
 │   ├── 01-记忆分层与晋升.md    # L1/L2/L3 的判据与升级条件
 │   ├── 02-报表模板.md         # 日报九字段、周报月报四板块
 │   ├── 03-输入链路与接线.md    # 流水从哪来、四个时点、换宿主对照

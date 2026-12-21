@@ -3,7 +3,7 @@ name: self-evolution
 description: 记忆沉淀与报表收口：判断一条经验该不该写、该进哪一层（跨项目用户级记忆 L2 / 项目级 L3），把长对话精炼成 3-7 条可照做的动作句，并按固定格式产出日报、周报、月报。用户说「收工了，沉淀一下」「把这个记住」「这次对话有什么值得记的」「这周收尾，出周报」时使用。不用于重复文件清理、目录整理这类纯文件操作，也不做一次性长文摘要与会议纪要；不负责项目文档治理与按批次归档；不涉及定时任务与 hook 的配置实现。
 description_zh: 记忆沉淀与报表收口：判断经验该不该写、该进哪层（跨项目用户级记忆 L2 / 项目级 L3），把长对话精炼成 3-7 条可照做的动作句，按固定格式出日报、周报、月报。用户说「收工了，沉淀一下」「把这个记住」「这次对话有什么值得记的」「这周收尾，出周报」时使用。不用于重复文件清理、目录整理这类纯文件操作，也不做一次性长文摘要与会议纪要；不负责项目文档治理与按批次归档；不涉及定时任务与 hook 的配置实现。
 description_en: Memory capture and report wrap-up - decide whether an experience is worth recording and which layer it belongs to (cross-project user-level memory L2 / project-level L3), condense long conversations into 3-7 actionable steps, and produce daily, weekly and monthly reports in a fixed format. Use when the user says "done for today, capture it", "remember this", "anything worth keeping from this conversation", or "wrap up the week and write the weekly report". Not for duplicate-file cleanup, folder tidying or other pure file operations, nor one-off long-text summaries and meeting minutes; not for project document governance or batch archiving; does not cover scheduled-task or hook setup.
-version: 1.0.7
+version: 1.0.8
 author: zhoumo
 ---
 
@@ -30,19 +30,19 @@ author: zhoumo
 
 ## 〇、加载后第一件事：首次引导（只做一次）
 
-**先判断**：`<配置目录>/profile.json` 存在且 `onboarded: true` → **跳过本节，直接进 §一**；否则走完下面四步，并把 `onboarded` 写为 `true`。
+**先判断**：`<配置目录>/profile.json` 存在且 `onboarded: true` → **跳过本节，直接进 §一**；否则走完下面三步，并把 `onboarded` 写为 `true`。
 
 ### 〇.1 用四句话说清这套方式
 
-照 `references/00-首次引导.md` 的话术，**不超过 4 句**：痛点 → 分层 → 要求 → 关卡。说完就停——不要贴目录树、不要背 L1/L2/L3 的完整定义，那些等真用到时再读 references。
+照 `references/00-首次引导.md` 的**嘴上的话**说：**一段口语、不超过 4 句**（痛点 → 分层 → 要求 → 关卡），说完就停——不要贴目录树、不要背 L1/L2/L3 的完整定义。**表格 / 编号 / 字段名 / 反例都不进回复**（见该文件 §怎么说话）；已引导后又被问起，两三句复述 + 问「想改哪项」，**不回放原文**。
 
 > 一句话版本：「干过的活记不住、下次重复踩坑、换个工具全部重讲 → 记忆分 L1/L2/L3 三层 → 每条只写"下次能照做的动作"、不写过程 → 被推翻的旧结论必须改掉，不许两条并存。」
 
 ### 〇.2 一次问完（三项配置 + 一项授权 + 两项机器事实，不分轮次）
 
-按 `references/00-首次引导.md` §第二步 **一次问完三项配置**（记忆根目录 / 报表目录 / 晋升阈值，默认值与「为什么可以改」见该表）。配置类**三项为上限**：分三轮问、或问五个以上，对方就会敷衍，配出来的东西也不可信。
+按 `references/00-首次引导.md` §第二步 **用问句一次问完三项配置**（记忆根目录 / 报表目录 / 晋升阈值，默认值与「为什么可以改」见该备忘表）——口吻口语、带问号、不列清单，表不进回复。配置类**三项为上限**：分三轮问、或问五个以上，对方就会敷衍，配出来的东西也不可信。
 
-第 4 项不是配置，是**行为授权**（周报 / 月报 / 满月归档归不归我管），**首次加载一律问一次**——装完只装了一个宿主也照问。探测只影响**问法**（≥2 种时附实测篇数、让对方从标签里点一个；0/1 种时一句话确认），**不影响问不问**：空口问「要不要归档」，没人答得上来。口径见 `references/04-归档策略.md` §六，话术见 `references/00-首次引导.md` §第二步。同批还有**两项机器事实**（平时几点关电脑、客户端会不会常驻 → 写 `machine` 段，问一次以后读配置不再问）；**建定时任务的授权**不在首次加载，属接线阶段（见 `INSTALL.md` §零 步骤 3）。**以上就是要问用户的全部**，其余全自己判。
+第 4 项不是配置，是**行为授权**（周报 / 月报 / 满月归档归不归我管），**首次加载一律问一次**——装完只装了一个宿主也照问。探测只影响**问法**（≥2 种时附实测篇数、让对方从标签里点一个；0/1 种时一句话确认），**不影响问不问**：空口问「要不要归档」，没人答得上来。口径见 `references/04-归档策略.md` §六，问法见 `references/00-首次引导.md` §第二步。同批还有**两项机器事实**（平时几点关电脑、客户端会不会常驻 → 写 `machine` 段，问一次以后读配置不再问）；**建定时任务的授权**不在首次加载，属接线阶段（见 `INSTALL.md` §零 步骤 3）。**以上就是要问用户的全部**，其余全自己判。
 
 ### 〇.3 写回配置
 
