@@ -403,7 +403,7 @@ def check_path_leaks(skill_dir, report):
     作为**提醒**报出来（不计入 8 项结构结论），否则杂质会藏进扫描盲区。
     """
     if not LEAK_KEYWORDS:
-        report.info("未配置关键词表（{}），本次只查盘符与共享路径".format(LEAKGUARD_FILENAME))
+        report.info("关键词表为空（{} 未配置，或 keywords 为 []）——本次只查盘符与 UNC 路径类泄漏，不查姓名 / 公司名 / 目录名".format(LEAKGUARD_FILENAME))
     hits = []
     scanned = 0
     for dirpath, dirnames, filenames in os.walk(skill_dir):
@@ -658,8 +658,8 @@ def run_runtime_checks(days=7, raw_root=""):
             else:
                 print("[{}] `_raw/{}` 最新 {}，在窗口内".format(MARK_OK, host, newest.isoformat()))
 
-        # ---- 1b. 块头方括号里到底放了什么（2026-12-19 真机测试抓到的静默错）----
-        # 目录层可以是对的（`_raw/WorkBuddy/`），块头却写成 `[3自制skill]`（项目目录名）——
+        # ---- 1b. 块头方括号里到底放了什么（真机测试抓到的静默错）----
+        # 目录层可以是对的（`_raw/WorkBuddy/`），块头却写成 `[某个项目目录名]` ——
         # 两边不一致、**不报错**，但宿主标正则一块都匹配不上，于是「月报按宿主分节」
         # 「按宿主标归档」会静默漏掉整块。这类错只能靠看块头文本发现。
         try:

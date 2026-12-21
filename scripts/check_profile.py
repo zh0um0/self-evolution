@@ -39,19 +39,18 @@ GUIDE_REF = "references/00-首次引导.md"
 # 用户级配置根目录（相对用户主目录）。放在这里而不是 skill 目录，理由有两条：
 #   ① 技能目录会被覆盖更新（重装 / 升级 / 换机器拷贝），配置留在里面等于每次都要重填；
 #   ② profile.json 含本机真实路径，本就不该跟着包走。
-# 位置规则通用（同源改造须与此一致）。
 CONFIG_ROOT_NAME = ".agent-skill-config"
 
 DEFAULT_THRESHOLD = 3
 
 # ---------------- 归档策略（见 references/04-归档策略.md） ----------------
 # 当前配置 schema 版本：v2 起有 archive 段。老配置缺这段只提醒、不阻塞，
-# 由下次加载时补问一次 role 即可。
+# 由下次加载时问一次「周报、月报和满月归档归哪一方」即可。
 # archive.archivist 两态：留空＝本 agent 自己负责；填宿主标＝只有该方负责。
 # 存的是「这件事归谁」而不是「我是不是责任人」——profile.json 用户级单份、
 # 多宿主共读，存角色会让两个宿主都以为归自己（重复搬）或都不搬（没人管）。
 # 也不设「只搬自己的」那一档：归档判据是时间不是作者，按作者分会让停用宿主的
-# 老文件永远没人搬（实测：Hermes 停用后 15 篇日报无人归档）。
+# 老文件永远没人搬（实测：某家宿主停用后十几篇日报无人归档）。
 CURRENT_SCHEMA = 3
 ARCHIVE_LABEL_RE = re.compile(r"^\[[A-Za-z][A-Za-z0-9]*\]$")
 ARCHIVE_NOTE_MODES = ("always", "never")
@@ -64,7 +63,7 @@ ARCHIVE_DEFAULT_TEMPLATE = "<report_dir>/Archive/{YYYY}-{MM}"
 #   四条路径彼此没有任何共同规律，推不出来，只能逐家填。
 # 为什么这件事必须解决：profile.json 是用户级单份、多宿主共读。单值字段只能对一家正确，
 #   另一家要么借用别人的 L2（把自己的记忆写进别人的文件），要么写了没人读。
-#   2026-12-15 实况：两个宿主先后写同一份 profile，最后落笔的那家把字段固定成了自己，
+#   实测：两个宿主先后写同一份 profile，最后落笔的那家把字段固定成了自己，
 #   留下两份 memory_root 不同的 .bak —— 这就是「谁最后写谁赢」的现场。
 # 单值不判死：单宿主机器上单值完全正确，升级不能把对的判成错，所以只 WARN 提示改映射。
 RECENT_DAYS = 30
@@ -189,10 +188,11 @@ def user_profile_path(skill_name=None):
 
 
 def locate_profile(cli_path, skill_root, report):
-    """按施工单 §三 的顺序找 profile.json，找到返回正斜杠路径，否则返回 None。
+    """按「--profile → 用户级默认位置 → skill 根目录」的顺序找 profile.json，找到返回正斜杠路径，否则返回 None。
 
     顺序：--profile 指定 → 用户级默认位置 → skill 根目录（兼容旧装法）。
-    指定路径不存在时只提醒一句，继续往下找，不直接判死。
+    **显式传了 --profile 就以它为准**：那条路径不可用（不存在 / 是目录）时直接判错，不回落去查别的配置
+    ——否则「指定的那份不存在」和「另一份的结果」会混在同一份结论里。只有没传 --profile 才往下找。
     """
     if cli_path:
         candidate = _norm(cli_path)
@@ -200,9 +200,11 @@ def locate_profile(cli_path, skill_root, report):
             report.info("使用 --profile 指定的配置：{}".format(candidate))
             return candidate
         if os.path.isdir(candidate):
-            report.warn("--profile 指向的是一个目录，请给出 profile.json 的完整文件路径：{}".format(candidate))
+            report.fail("--profile 指向的是一个目录，请给出 profile.json 的完整文件路径：{}".format(candidate))
         else:
-            report.warn("--profile 指定的文件不存在：{}".format(candidate))
+            report.fail("--profile 指定的文件不存在：{}".format(candidate))
+        report.info("显式指定的路径不回退到别的配置（免得你查的是一份、看的却是另一份）")
+        return None
 
     up = user_profile_path()
     if up and os.path.isfile(up):
@@ -342,7 +344,7 @@ def _check_l2_coverage(data, report, configured):
     """活跃宿主必须配齐，停用宿主只提醒。
 
     「活跃」= 近 RECENT_DAYS 天在 report_dir 里写过日报（有证据）。
-    按历史扫的话，就得给已经停用的 Hermes 也编一个路径——那条路径没人读，
+    按历史扫的话，就得给已经停用的宿主也编一个路径——那条路径没人读，
     等于给自己造一条假证据，比漏配更坏。
     """
     report_dir = data.get("report_dir")
@@ -392,6 +394,9 @@ def check_user_memory_file(data, report, host=None):
         report.warn("user_memory_file 是单值：它只能对**一家**宿主正确，另一家会把记忆写进同一份文件。"
                     "多宿主共读请改成映射：{\"[WorkBuddy]\": \"…/USER.md\", \"[Doubao]\": \"…/USER-MEMORY-豆包.md\"}"
                     "——单宿主机器上保持单值也可以，故本条只提醒、不阻塞")
+        if host:
+            report.info("user_memory_file 是单值（老式写法），--host 这一条用不上：单值没有宿主映射可查。"
+                        "多宿主请改成映射后再带 --host；单宿主保持单值也可以")
         _check_l2_coverage(data, report, configured=None)
         return
 
@@ -405,7 +410,7 @@ def check_user_memory_file(data, report, host=None):
     bad_keys = [key for key in value if not ARCHIVE_LABEL_RE.match(str(key))]
     if bad_keys:
         report.fail("user_memory_file 的键必须是宿主标格式 [Xxx]（半角方括号 + 纯英文数字），"
-                    "这几项不合规：{}（写成 [3自制skill] 这种不报错，但按宿主标取用时永远取不到）".format(
+                    "这几项不合规：{}（写成 [某个项目目录名] 这种不报错，但按宿主标取用时永远取不到）".format(
                         "、".join(str(key) for key in bad_keys)))
         return
 
@@ -480,12 +485,12 @@ def check_schema_version(data, report):
 def check_archive(data, report):
     """archive 可选：缺省＝本 agent 就是归档责任人。填了逐项校验，错项阻塞。
 
-    archivist 是唯一真正需要人拍板的项，其余四项都有安全默认。
+    archivist 首次引导问一次、默认本宿主（扫出 ≥2 种宿主标时才必须由人点一个）；其余四项都有安全默认。
     target_template 是**模板不是路径**（含 <report_dir> 与 {YYYY}/{MM} 占位），
     所以只校验占位是否齐全，不校验目录能否抵达——那个由执行时再判。
     """
     if "archive" not in data:
-        report.info("archive 未配置，按默认：本 agent 自己负责归档（archivist 留空），归档到 <report_dir>/Archive/YYYY-MM/；新装时仍应先问用户「周报月报归哪一方」")
+        report.info("archive 未配置（可选）：按默认＝本宿主负责归档（archivist 填本宿主标），归档到 <report_dir>/Archive/YYYY-MM/；首次引导问一次并写回 archive 段")
         return
 
     value = data.get("archive")
@@ -505,10 +510,11 @@ def check_archive(data, report):
     if not isinstance(role, str):
         report.fail("archive.archivist 必须是字符串（宿主标或留空，当前：{!r}）".format(role))
     elif role == "":
-        report.ok("archive.archivist 留空：本 agent 自己就是全局责任人（周报/月报/归档）")
-        report.info("留空只对「确定永远只有一个宿主」成立：新装 / 换机应先问用户「周报、月报和满月归档归哪一方」并填成宿主标（如 [WorkBuddy]）——多 agent 共库时留空，每个 agent 都会以为该自己干，重复写周报、重复出清单")
+        report.warn("archive.archivist 留空＝「谁加载谁负责」：多宿主共库时每个宿主都会以为归自己——重复写周报、重复出清单、重复搬")
+        report.info("留空只对「确定永远只有一个宿主」成立：新装 / 换机应先问用户「周报、月报和满月归档归哪一方」并填成宿主标（如 [WorkBuddy]）——多 agent 共库时留空，每个 agent 都会以为该自己干，重复写周报、重复出清单。本条只提醒、不阻塞——老配置不因它变成不可用")
     elif not ARCHIVE_LABEL_RE.match(role):
-        report.fail("archive.archivist 必须写成宿主标格式 [Xxx]（当前：{!r}）".format(role))
+        report.fail("archive.archivist 必须写成宿主标格式 [Xxx]（当前：{!r}）".format(role) +
+                    "（照抄模板里的占位、或用中文名如 [豆包] 都算没填）")
     else:
         report.ok("archive.archivist = {}：全局责任人（周报/月报/归档），其他 agent 只写日报".format(role))
         report.info("其他 agent 不写周报月报、不搬归档，但要在自己日报里报「有 N 篇满月未归档」，责任人漏跑靠这句发现")
@@ -545,7 +551,7 @@ def check_machine(data, report):
     **能力只能每次加载现探；事实才能落盘。**
     """
     if "machine" not in data:
-        report.info("machine 未配置（可选）：客户端常驻与否、几点关机这两项，每次加载都会被问一遍")
+        report.info("未配置（可选）：按默认＝客户端常驻、不关机 → 日报 22:00 当日跑")
         return
 
     value = data.get("machine")
@@ -573,10 +579,10 @@ def check_machine(data, report):
         if resident is True:
             report.ok("machine.shutdown_hour 未填：客户端常驻、无固定关机点，按 22:00 当日跑即可")
         elif resident is False:
-            report.fail("machine.client_resident = false 时必须填 shutdown_hour（0-23）："
-                        "否则判不出 22:00 那次跑不跑得到，只能盲选")
+            report.ok("machine.shutdown_hour 未填（关机时间不固定）→ 走次日 07:00 跑昨天")
+            report.info("「不常驻」已足以定下时点（次日 07:00 开机跑），不必为它编一个关机时间")
         else:
-            report.info("machine.shutdown_hour 未填（可选）：常驻不关机时可以不填")
+            report.info("machine 段没填全（或类型不对）：按默认「常驻、不关机」→ 22:00 当日跑；首次引导问一次补齐")
     elif isinstance(hour, bool) or not isinstance(hour, int) or not (0 <= hour <= 23):
         report.fail("machine.shutdown_hour 必须是 0-23 的整数（当前：{!r}）".format(hour))
     elif hour <= 22:
@@ -671,7 +677,8 @@ def parse_args(argv):
     parser.add_argument("--profile", metavar="<路径>", default="",
                         help="手动指定配置文件路径；不填则先找用户级 "
                              "~/.agent-skill-config/self-evolution/profile.json，"
-                             "再回退技能目录")
+                             "再回退技能目录。给了就以它为准：路径不存在或是目录时直接判错"
+                             "（退出码 2），不回退到别的配置")
     parser.add_argument("--host", metavar="<宿主标>", default="",
                         help="你自己这个宿主的标记（如 [WorkBuddy] 或 WorkBuddy）；填了才校验"
                              "「当前宿主能否取到 L2 路径」这一条，不填则该项跳过并给出提示")
@@ -694,6 +701,10 @@ def main(argv=None):
 
     profile_path = locate_profile(args.profile, skill_root, report)
     if profile_path is None:
+        if args.profile:
+            print("")
+            print("结论：未检查任何配置 —— --profile 指定的路径不可用，请给 profile.json 的完整文件路径")
+            return EXIT_NO_CONFIG
         return report_missing_config(args.profile, skill_root, report)
 
     report.ok("已找到 {}".format(PROFILE_NAME))
